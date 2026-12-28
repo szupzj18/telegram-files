@@ -93,6 +93,11 @@ export function FileCard({
               </div>
               <div className="mt-2 flex items-end justify-between gap-3">
                 <div className="min-w-0 space-y-1">
+                  {file.chatName && (
+                    <span className="block truncate text-[11px] font-medium text-white/75">
+                      {file.chatName}
+                    </span>
+                  )}
                   <span className="block truncate text-[11px] font-medium text-white/75">
                     {prettyBytes(file.size, { locale })} • {t(file.type)}
                   </span>
@@ -117,6 +122,11 @@ export function FileCard({
               <FileExtra file={file} rowHeight="s" ellipsis={true} />
               <div className="flex items-center justify-between">
                 <div className="flex flex-col justify-start gap-0.5">
+                  {file.chatName && (
+                    <span className="truncate text-xs font-medium text-muted-foreground">
+                      {file.chatName}
+                    </span>
+                  )}
                   <span className="text-xs text-muted-foreground">
                     {prettyBytes(file.size, { locale })} • {t(file.type)}
                   </span>
