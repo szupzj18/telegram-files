@@ -41,12 +41,14 @@ public class FileRecordRetriever {
                             ))
                             .filter(Objects::nonNull)
                             .toList();
-                    return TelegramConverter.enrichSeedAssociations(fileRecords).map(enriched ->
-                            new JsonObject()
-                                    .put("files", enriched)
-                                    .put("nextFromMessageId", r.v2)
-                                    .put("count", r.v3)
-                                    .put("size", enriched.size()));
+                    return TelegramConverter.enrichSeedAssociations(fileRecords)
+                            .compose(TelegramConverter::enrichChatNames)
+                            .map(enriched ->
+                                    new JsonObject()
+                                            .put("files", enriched)
+                                            .put("nextFromMessageId", r.v2)
+                                            .put("count", r.v3)
+                                            .put("size", enriched.size()));
                 });
     }
 

@@ -91,6 +91,13 @@ export default function FileRow({
         <FileImage file={file} className={dynamicClass.content} />
       </div>
     ),
+    chat: file.chatName ? (
+      <TooltipWrapper content={file.chatName}>
+        <span className="block truncate text-sm">{file.chatName}</span>
+      </TooltipWrapper>
+    ) : (
+      <span className="block text-center text-sm text-muted-foreground">—</span>
+    ),
     type: (
       <div className="flex flex-col items-center">
         <span className="text-sm capitalize">{t(file.type.charAt(0).toUpperCase() + file.type.slice(1))}</span>

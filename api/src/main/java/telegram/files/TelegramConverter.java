@@ -98,8 +98,10 @@ public class TelegramConverter {
                             })
                             .filter(Objects::nonNull)
                             .toList();
-                    return new JsonArray(fileObjects);
-                });
+                    return fileObjects;
+                })
+                .compose(TelegramConverter::enrichChatNames)
+                .map(JsonArray::new);
     }
 
     public static Future<JsonObject> enrichSeedAssociations(JsonObject response) {
@@ -137,6 +139,71 @@ public class TelegramConverter {
             ));
             return files;
         });
+    }
+
+    /**
+     * Resolves the source chat title for every file (keyed by chatId) and writes it as {@code chatName}.
+     * Chats that cannot be resolved are left {@code null} so the client can render a fallback.
+     */
+    public static Future<List<JsonObject>> enrichChatNames(List<JsonObject> files) {
+        if (files == null || files.isEmpty()) {
+            return Future.succeededFuture(files == null ? List.of() : files);
+        }
+
+        Map<Long, Set<Long>> chatIdsByTelegramId = new HashMap<>();
+        for (JsonObject file : files) {
+            Long telegramId = file.getLong("telegramId");
+            Long chatId = file.getLong("chatId");
+            if (telegramId == null || chatId == null || chatId == 0) {
+                continue;
+            }
+            chatIdsByTelegramId.computeIfAbsent(telegramId, _ -> new HashSet<>()).add(chatId);
+        }
+
+        List<Future<Map<Long, String>>> titleFutures = new ArrayList<>();
+        for (Map.Entry<Long, Set<Long>> entry : chatIdsByTelegramId.entrySet()) {
+            long telegramId = entry.getKey();
+            Optional<TelegramVerticle> verticle = TelegramVerticles.get(telegramId);
+            if (verticle.isEmpty()) {
+                continue;
+            }
+            TelegramGateway client = verticle.get().client;
+            for (long chatId : entry.getValue()) {
+                titleFutures.add(client.execute(new TdApi.GetChat(chatId))
+                        .map(chat -> {
+                            Map<Long, String> title = new HashMap<>();
+                            title.put(chatId, chatName(telegramId, chat));
+                            return title;
+                        })
+                        .recover(_ -> Future.succeededFuture(Collections.emptyMap())));
+            }
+        }
+
+        if (titleFutures.isEmpty()) {
+            return Future.succeededFuture(files);
+        }
+
+        return Future.all(titleFutures).map(composite -> {
+            Map<Long, String> chatTitles = new HashMap<>();
+            for (int i = 0; i < composite.size(); i++) {
+                chatTitles.putAll(composite.resultAt(i));
+            }
+            for (JsonObject file : files) {
+                Long chatId = file.getLong("chatId");
+                file.put("chatName", chatId == null ? null : chatTitles.get(chatId));
+            }
+            return files;
+        });
+    }
+
+    private static String chatName(long telegramId, TdApi.Chat chat) {
+        if (chat == null) {
+            return null;
+        }
+        if (chat.id == telegramId) {
+            return "Saved Messages";
+        }
+        return StrUtil.isBlank(chat.title) ? null : chat.title;
     }
 
     public static List<JsonObject> convertSeedOnlyFiles(List<TorrentRecord> torrents) {

@@ -47,6 +47,13 @@ const COLUMNS: Column[] = [
     isVisible: true,
     className: "text-center",
   },
+  {
+    id: "chat",
+    label: "Chat",
+    isVisible: true,
+    className: "w-40 max-w-40 overflow-hidden px-2 text-center",
+    tooltip: "The chat the file was saved from",
+  },
   { id: "type", label: "Type", isVisible: true, className: "w-16 text-center" },
   {
     id: "size",

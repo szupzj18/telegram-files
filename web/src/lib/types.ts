@@ -42,6 +42,7 @@ export type TelegramFile = {
   uniqueId: string;
   messageId: number;
   chatId: number;
+  chatName?: string;
   fileName: string;
   type: FileType;
   mimeType?: string;

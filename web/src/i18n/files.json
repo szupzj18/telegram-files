@@ -191,6 +191,8 @@
   "Filter Status": "筛选状态",
   "Status": "状态",
   "Content": "内容",
+  "Chat": "聊天",
+  "The chat the file was saved from": "文件所在的聊天",
   "Source": "来源",
   "The file's original source and how it was downloaded": "文件的原始来源和下载方式",
   "Sharing": "共享",
