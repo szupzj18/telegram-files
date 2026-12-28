@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "next build",
+    "build": "next build && node scripts/check-build-env.mjs",
+    "build:prod": "NEXT_PUBLIC_API_URL=\"/api\" NEXT_PUBLIC_WS_URL=\"/ws\" next build && node scripts/check-build-env.mjs",
     "check": "eslint && tsc --noEmit && npm run test:unit",
     "dev": "next dev --turbopack",
     "lint": "eslint",
