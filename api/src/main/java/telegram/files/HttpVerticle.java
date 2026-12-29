@@ -1253,7 +1253,9 @@ public class HttpVerticle extends AbstractVerticle {
             throw new IllegalArgumentException("File path is missing");
         }
         List<Path> roots = new ArrayList<>();
-        roots.add(Path.of(Config.TELEGRAM_ROOT));
+        // 应用数据根目录下都是系统自己下载/转存的文件（account 内部目录、downloads 转存目标等），
+        // 允许预览；sharedRoot 可能外置，单独保留。
+        roots.add(Path.of(Config.APP_ROOT));
         Path sharedRoot = Config.shareConfiguration().sharedRoot();
         if (Files.isDirectory(sharedRoot)) {
             roots.add(sharedRoot);
