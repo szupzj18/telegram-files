@@ -2,20 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ChevronsLeftRightEllipsisIcon,
   Download,
-  FolderOpen,
-  LayoutDashboard,
   LogOut,
   Menu,
-  MessagesSquare,
   Network,
-  PanelLeftClose,
-  PanelLeftOpen,
   UnplugIcon,
-  UserCircle2,
   Workflow,
   X,
 } from "lucide-react";
@@ -23,10 +17,8 @@ import prettyBytes from "pretty-bytes";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/hooks/use-i18n";
 import { useWebsocket } from "@/hooks/use-websocket";
-import { useTelegramAccount } from "@/hooks/use-telegram-account";
 import { useSettings } from "@/hooks/use-settings";
 import { useAdminSession } from "@/hooks/use-admin-session";
-import { useLocalStorage } from "@/hooks/use-local-storage";
 import { PlatformTelegramIcon } from "@/components/platform-telegram-icon";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import ThemeToggleButton from "@/components/theme-toggle-button";
@@ -34,12 +26,15 @@ import { SettingsDialog } from "@/components/settings-dialog";
 import { TooltipWrapper } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import AccountSwitcher from "@/components/account-switcher";
+import ChatRail from "@/components/chat-rail";
 
 interface AppShellProps {
   title?: React.ReactNode;
   headerLeft?: React.ReactNode;
   headerRight?: React.ReactNode;
+  /** Replaces the top bar on mobile (below the md breakpoint). */
+  mobileHeader?: React.ReactNode;
   children: React.ReactNode;
   contentClassName?: string;
 }
@@ -48,22 +43,15 @@ export function AppShell({
   title,
   headerLeft,
   headerRight,
+  mobileHeader,
   children,
   contentClassName,
 }: AppShellProps) {
   const { t } = useI18n();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const activeAccountId = searchParams.get("id");
-  const [collapsed, setCollapsed] = useLocalStorage<boolean>(
-    "tf_sidebar_collapsed",
-    false,
-  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const { getAccounts } = useTelegramAccount();
-  const accounts = getAccounts() ?? [];
   const {
     connectionStatus,
     accountDownloadSpeed,
@@ -72,39 +60,6 @@ export function AppShell({
   } = useWebsocket();
   const { settings } = useSettings();
   const { logout } = useAdminSession();
-
-  const navItems = [
-    {
-      href: "/",
-      label: t("Overview"),
-      icon: LayoutDashboard,
-      active: pathname === "/",
-    },
-    {
-      href: "/files",
-      label: t("All Files"),
-      icon: FolderOpen,
-      active: pathname.startsWith("/files"),
-    },
-    {
-      href: activeAccountId ? `/chats?id=${activeAccountId}` : "/chats",
-      label: t("Chats"),
-      icon: MessagesSquare,
-      active: pathname.startsWith("/chats"),
-    },
-    {
-      href: "/automations",
-      label: t("Automations"),
-      icon: Workflow,
-      active: pathname.startsWith("/automations"),
-    },
-    {
-      href: "/share",
-      label: t("Sharing"),
-      icon: Network,
-      active: pathname.startsWith("/share"),
-    },
-  ];
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -115,196 +70,107 @@ export function AppShell({
     }
   };
 
-  const renderSidebarContent = (isCompact: boolean, onNavigate?: () => void) => (
+  const renderNonChatLink = (
+    href: string,
+    label: string,
+    icon: React.ReactNode,
+    active: boolean,
+    onNavigate?: () => void,
+  ) => (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className={cn(
+        "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors",
+        active
+          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+          : "text-sidebar-foreground/80 hover:bg-muted/70 hover:text-foreground",
+      )}
+    >
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+        {icon}
+      </span>
+      <span className="truncate">{label}</span>
+    </Link>
+  );
+
+  const renderRail = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
       {/* Brand */}
-      <div
-        className={cn(
-          "flex h-14 shrink-0 items-center border-b border-sidebar-border px-3",
-          isCompact ? "justify-center" : "gap-2.5 px-4",
-        )}
-      >
+      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-3">
         <Link
-          href="/"
+          href="/files"
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-2.5 text-sidebar-foreground transition-opacity hover:opacity-85"
           aria-label={t("Home")}
         >
           <PlatformTelegramIcon className="size-6 shrink-0" />
-          {!isCompact && (
-            <span className="truncate text-sm font-semibold tracking-tight">
-              Telegram Files
-            </span>
-          )}
+          <span className="truncate text-sm font-semibold tracking-tight">
+            Telegram Files
+          </span>
         </Link>
       </div>
 
-      {/* Primary Nav */}
-      <div className="flex-1 overflow-y-auto px-2 py-3">
-        {!isCompact && (
-          <div className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {t("Navigation")}
-          </div>
-        )}
-        <nav className="flex flex-col gap-0.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const linkEl = (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={cn(
-                  "flex items-center rounded-md text-sm font-medium transition-colors",
-                  isCompact
-                    ? "h-9 w-full justify-center px-0"
-                    : "h-9 gap-2.5 px-2.5",
-                  item.active
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/80 hover:bg-muted/70 hover:text-foreground",
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!isCompact && <span className="truncate">{item.label}</span>}
-              </Link>
-            );
-            return isCompact ? (
-              <TooltipWrapper key={item.href} content={item.label} side="right">
-                {linkEl}
-              </TooltipWrapper>
-            ) : (
-              linkEl
-            );
-          })}
-        </nav>
-
-        {/* Accounts Quick Switch */}
-        {accounts.length > 0 && (
-          <div className="mt-5">
-            {!isCompact && (
-              <div className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                {t("Accounts")}
-              </div>
-            )}
-            <div className="flex flex-col gap-0.5">
-              {accounts.map((account) => {
-                const isSelected =
-                  pathname.startsWith("/accounts") &&
-                  activeAccountId === account.id;
-                const displayName =
-                  account.name || account.phoneNumber || account.id;
-                const avatarSrc = account.avatar
-                  ? `data:image/jpeg;base64,${account.avatar}`
-                  : undefined;
-
-                const statusDotClass = account.sleeping
-                  ? "bg-amber-500"
-                  : account.status === "active"
-                    ? "bg-emerald-500"
-                    : "bg-muted-foreground/50";
-
-                const accountLink = (
-                  <Link
-                    key={account.id}
-                    href={`/accounts?id=${account.id}`}
-                    onClick={onNavigate}
-                    className={cn(
-                      "flex items-center rounded-md text-sm transition-colors",
-                      isCompact
-                        ? "h-9 w-full justify-center px-0"
-                        : "h-9 gap-2.5 px-2.5",
-                      isSelected
-                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                        : "text-sidebar-foreground/80 hover:bg-muted/70 hover:text-foreground",
-                    )}
-                  >
-                    <div className="relative shrink-0">
-                      <Avatar className="h-5 w-5 border border-border/60">
-                        {avatarSrc && <AvatarImage src={avatarSrc} alt={displayName} />}
-                        <AvatarFallback className="text-[10px]">
-                          <UserCircle2 className="h-3.5 w-3.5" />
-                        </AvatarFallback>
-                      </Avatar>
-                      <span
-                        className={cn(
-                          "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-sidebar",
-                          statusDotClass,
-                        )}
-                        aria-hidden="true"
-                      />
-                    </div>
-                    {!isCompact && (
-                      <span className="truncate">{displayName}</span>
-                    )}
-                  </Link>
-                );
-
-                return isCompact ? (
-                  <TooltipWrapper
-                    key={account.id}
-                    content={displayName}
-                    side="right"
-                  >
-                    {accountLink}
-                  </TooltipWrapper>
-                ) : (
-                  accountLink
-                );
-              })}
-            </div>
-          </div>
-        )}
+      {/* Account switcher */}
+      <div className="shrink-0 border-b border-sidebar-border px-2 py-2">
+        <AccountSwitcher onAccountChange={onNavigate} />
       </div>
 
-      {/* Bottom Utilities */}
-      <div
-        className={cn(
-          "shrink-0 border-t border-sidebar-border p-2",
-          isCompact
-            ? "flex flex-col items-center gap-1"
-            : "flex items-center justify-between gap-1",
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-center gap-0.5",
-            isCompact && "flex-col",
+      {/* Chat rail */}
+      <div className="min-h-0 flex-1">
+        <ChatRail onNavigate={onNavigate} />
+      </div>
+
+      {/* Non-chat entries */}
+      <div className="shrink-0 border-t border-sidebar-border">
+        <nav className="flex flex-col gap-0.5 p-2">
+          {renderNonChatLink(
+            "/automations",
+            t("Automations"),
+            <Workflow className="h-4 w-4" />,
+            pathname.startsWith("/automations"),
+            onNavigate,
           )}
-        >
-          <SettingsDialog />
-          <LanguageSwitcher />
-          <ThemeToggleButton />
+          {renderNonChatLink(
+            "/share",
+            t("Sharing"),
+            <Network className="h-4 w-4" />,
+            pathname.startsWith("/share"),
+            onNavigate,
+          )}
+        </nav>
+        <div className="flex items-center justify-between gap-1 border-t border-sidebar-border p-2">
+          <div className="flex items-center gap-0.5">
+            <SettingsDialog />
+            <LanguageSwitcher />
+            <ThemeToggleButton />
+          </div>
+          <TooltipWrapper content={t("Log out")} side="top">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              aria-label={t("Log out")}
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </TooltipWrapper>
         </div>
-        <TooltipWrapper content={t("Log out")} side={isCompact ? "right" : "top"}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            aria-label={t("Log out")}
-            disabled={loggingOut}
-            onClick={() => void handleLogout()}
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
-        </TooltipWrapper>
       </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen w-full bg-background">
-      {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          "sticky top-0 hidden h-screen shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:block",
-          collapsed ? "w-14" : "w-60",
-        )}
-      >
-        {renderSidebarContent(collapsed)}
+      {/* Desktop sidebar (chat rail) */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-sidebar-border bg-sidebar md:block">
+        {renderRail()}
       </aside>
 
-      {/* Mobile Drawer Overlay */}
+      {/* Mobile drawer overlay */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
@@ -318,54 +184,40 @@ export function AppShell({
               variant="ghost"
               size="icon"
               aria-label={t("Close")}
-              className="absolute right-2 top-3 h-8 w-8"
+              className="absolute right-2 top-3 z-10 h-8 w-8"
               onClick={() => setMobileMenuOpen(false)}
             >
               <X className="h-4 w-4" />
             </Button>
-            {renderSidebarContent(false, () => setMobileMenuOpen(false))}
+            {renderRail(() => setMobileMenuOpen(false))}
           </aside>
         </div>
       )}
 
-      {/* Main Column */}
+      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {/* Mobile menu trigger */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0 md:hidden"
-              aria-label={t("Open navigation")}
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
+        {mobileHeader && <div className="md:hidden">{mobileHeader}</div>}
 
-            {/* Desktop collapse trigger */}
-            <TooltipWrapper
-              content={collapsed ? t("Expand sidebar") : t("Collapse sidebar")}
-            >
+        {/* Top bar */}
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md",
+            mobileHeader && "hidden md:flex",
+          )}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {!mobileHeader && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="hidden h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground md:inline-flex"
-                aria-label={
-                  collapsed ? t("Expand sidebar") : t("Collapse sidebar")
-                }
-                onClick={() => setCollapsed(!collapsed)}
+                className="h-8 w-8 shrink-0 md:hidden"
+                aria-label={t("Open navigation")}
+                onClick={() => setMobileMenuOpen(true)}
               >
-                {collapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
+                <Menu className="h-4 w-4" />
               </Button>
-            </TooltipWrapper>
+            )}
 
             {title && (
               <h1 className="truncate text-sm font-semibold text-foreground md:text-base">
@@ -449,7 +301,7 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Page Content */}
+        {/* Page content */}
         <main className={cn("min-w-0 flex-1 p-4 md:p-6", contentClassName)}>
           {children}
         </main>
