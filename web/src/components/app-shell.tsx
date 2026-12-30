@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessagesSquare,
   Network,
   PanelLeftClose,
   PanelLeftOpen,
@@ -84,6 +85,12 @@ export function AppShell({
       label: t("All Files"),
       icon: FolderOpen,
       active: pathname.startsWith("/files"),
+    },
+    {
+      href: activeAccountId ? `/chats?id=${activeAccountId}` : "/chats",
+      label: t("Chats"),
+      icon: MessagesSquare,
+      active: pathname.startsWith("/chats"),
     },
     {
       href: "/automations",

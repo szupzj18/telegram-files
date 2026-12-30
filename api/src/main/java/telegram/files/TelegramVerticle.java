@@ -334,6 +334,35 @@ public class TelegramVerticle extends AbstractVerticle {
         return TelegramConverter.convertChat(this.telegramRecord.id(), telegramChats.getChatList(activatedChatId, query, 100, archived));
     }
 
+    public Future<List<JsonObject>> getChatsFileOverview() {
+        return DataVerticle.fileRepository.getChatFileOverview(this.telegramRecord.id())
+                .compose(overviews -> {
+                    List<Future<JsonObject>> futures = overviews.stream()
+                            .map(overview -> client.execute(new TdApi.GetChat(overview.chatId()))
+                                    .map(chat -> new JsonObject()
+                                            .put("chatId", overview.chatId())
+                                            .put("fileCount", overview.fileCount())
+                                            .put("lastThumbnail", overview.lastThumbnail())
+                                            .put("name", TelegramConverter.chatName(this.telegramRecord.id(), chat)))
+                                    .recover(_ -> Future.succeededFuture(new JsonObject()
+                                            .put("chatId", overview.chatId())
+                                            .put("fileCount", overview.fileCount())
+                                            .put("lastThumbnail", overview.lastThumbnail())
+                                            .put("name", (String) null))))
+                            .toList();
+                    if (futures.isEmpty()) {
+                        return Future.succeededFuture(List.<JsonObject>of());
+                    }
+                    return Future.all(futures).map(composite -> {
+                        List<JsonObject> result = new ArrayList<>();
+                        for (int i = 0; i < composite.size(); i++) {
+                            result.add(composite.resultAt(i));
+                        }
+                        return result;
+                    });
+                });
+    }
+
     public TdApi.Chat getChat(long chatId) {
         return telegramChats.getChat(chatId);
     }

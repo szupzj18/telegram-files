@@ -232,6 +232,7 @@ public class HttpVerticle extends AbstractVerticle {
         router.post("/telegram/api/:method").handler(this::handleTelegramApi);
         router.get("/telegrams").handler(this::handleTelegrams);
         router.get("/telegram/:telegramId/chats").handler(this::handleTelegramChats);
+        router.get("/telegram/:telegramId/chats/overview").handler(this::handleTelegramChatsOverview);
         router.get("/telegram/:telegramId/chat/:chatId/files").handler(this::handleTelegramFiles);
         router.get("/telegram/:telegramId/chat/:chatId/files/count").handler(this::handleTelegramFilesCount);
         router.get("/telegram/:telegramId/download-statistics").handler(this::handleTelegramDownloadStatistics);
@@ -1003,6 +1004,16 @@ public class HttpVerticle extends AbstractVerticle {
         String chatId = ctx.request().getParam("chatId");
         String archived = ctx.request().getParam("archived");
         telegramVerticle.getChats(Convert.toLong(chatId), query, Convert.toBool(archived, false))
+                .onSuccess(ctx::json)
+                .onFailure(ctx::fail);
+    }
+
+    private void handleTelegramChatsOverview(RoutingContext ctx) {
+        TelegramVerticle telegramVerticle = getTelegramVerticleByPath(ctx);
+        if (telegramVerticle == null) {
+            return;
+        }
+        telegramVerticle.getChatsFileOverview()
                 .onSuccess(ctx::json)
                 .onFailure(ctx::fail);
     }

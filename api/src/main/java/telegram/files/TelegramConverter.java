@@ -196,7 +196,7 @@ public class TelegramConverter {
         });
     }
 
-    private static String chatName(long telegramId, TdApi.Chat chat) {
+    public static String chatName(long telegramId, TdApi.Chat chat) {
         if (chat == null) {
             return null;
         }

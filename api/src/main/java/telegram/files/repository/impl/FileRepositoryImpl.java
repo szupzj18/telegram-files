@@ -19,6 +19,7 @@ import org.jooq.lambda.tuple.Tuple;
 import org.jooq.lambda.tuple.Tuple3;
 import telegram.files.Config;
 import telegram.files.MessyUtils;
+import telegram.files.repository.ChatFileOverview;
 import telegram.files.repository.FileRecord;
 import telegram.files.repository.FileRepository;
 
@@ -558,6 +559,32 @@ public class FileRepositoryImpl extends AbstractSqlRepository implements FileRep
                     return result;
                 })
                 .onFailure(err -> log.error("Failed to count file record by type: %s".formatted(err.getMessage())));
+    }
+
+    @Override
+    public Future<List<ChatFileOverview>> getChatFileOverview(long telegramId) {
+        return SqlTemplate
+                .forQuery(sqlClient, """
+                        SELECT chat_id,
+                               COUNT(*) AS file_count,
+                               (SELECT f2.thumbnail
+                                FROM file_record f2
+                                WHERE f2.telegram_id = #{telegramId}
+                                  AND f2.chat_id = f.chat_id
+                                  AND f2.type != 'thumbnail'
+                                  AND f2.thumbnail IS NOT NULL
+                                  AND f2.thumbnail != ''
+                                ORDER BY f2.date DESC, f2.message_id DESC
+                                LIMIT 1) AS last_thumbnail
+                        FROM file_record f
+                        WHERE f.telegram_id = #{telegramId}
+                          AND f.type != 'thumbnail'
+                        GROUP BY f.chat_id
+                        """)
+                .mapTo(ChatFileOverview.ROW_MAPPER)
+                .execute(Map.of("telegramId", telegramId))
+                .onFailure(err -> log.error("Failed to get chat file overview: %s".formatted(err.getMessage())))
+                .map(IterUtil::toList);
     }
 
     @Override

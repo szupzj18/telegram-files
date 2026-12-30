@@ -39,6 +39,8 @@ public interface FileRepository {
 
     Future<JsonObject> countWithType(long telegramId, long chatId);
 
+    Future<List<ChatFileOverview>> getChatFileOverview(long telegramId);
+
     Future<JsonObject> updateDownloadStatus(int fileId,
                                             String uniqueId,
                                             String localPath,
