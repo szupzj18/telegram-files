@@ -5,17 +5,17 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ChevronsLeftRightEllipsisIcon,
+  ChevronsUpDown,
   Download,
   Ellipsis,
   GalleryHorizontal,
   List,
+  LogOut,
   UnplugIcon,
 } from "lucide-react";
 import { useWebsocket } from "@/hooks/use-websocket";
 import { useTelegramAccount } from "@/hooks/use-telegram-account";
 import prettyBytes from "pretty-bytes";
-import Link from "next/link";
-import { PlatformTelegramIcon } from "@/components/platform-telegram-icon";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -23,8 +23,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import AccountSelect from "@/components/account-select";
+import React, { useCallback, useEffect, useRef, useState } from "react";import AccountSelect from "@/components/account-select";
 import ChatSelect from "@/components/chat-select";
 import { cn } from "@/lib/utils";
 import AutomationDialog from "@/components/automation-dialog";
@@ -36,14 +35,24 @@ import { Toggle } from "@/components/ui/toggle";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { useTelegramChat } from "@/hooks/use-telegram-chat";
 import { useSettings } from "@/hooks/use-settings";
+import { useAdminSession } from "@/hooks/use-admin-session";
+import AccountSwitcher from "@/components/account-switcher";
+import { useSearchParams } from "next/navigation";
 
 const HEADER_HIDE_DISTANCE = 108;
 const HEADER_SHOW_DISTANCE = 16;
 
-export function MobileHeader() {
+export function MobileHeader({
+  onOpenChatPicker,
+}: {
+  onOpenChatPicker: () => void;
+}) {
   const { t } = useI18n();
   const { accountDownloadSpeed } = useWebsocket();
   const { settings } = useSettings();
+  const { chat, chatId } = useTelegramChat();
+  const searchParams = useSearchParams();
+  const accountId = searchParams.get("id");
   const [hidden, setHidden] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const lastScrollYRef = useRef(0);
@@ -124,6 +133,9 @@ export function MobileHeader() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isOverlayOpen]);
 
+  const chatName =
+    accountId && chatId === accountId ? t("Saved Messages") : chat?.name || t("All Files");
+
   return (
     <Card
       className={cn(
@@ -134,24 +146,28 @@ export function MobileHeader() {
         hidden ? "-translate-y-full" : "translate-y-0",
       )}
     >
-      <CardContent className="p-4">
-        <div className="flex w-full items-center justify-between">
-          <Link href={"/"} aria-label={t("Home")} className="inline-flex">
-            <PlatformTelegramIcon className="size-6" />
-          </Link>
+      <CardContent className="p-3">
+        <div className="flex w-full items-center gap-2">
+          <AccountSwitcher compact />
+
+          <button
+            type="button"
+            onClick={onOpenChatPicker}
+            className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-center transition-colors hover:bg-muted/70"
+            aria-label={t("Select chat ...")}
+          >
+            <span className="min-w-0 truncate text-base font-semibold">
+              {chatName}
+            </span>
+            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+          </button>
 
           {accountDownloadSpeed !== 0 ? (
-            <div className="flex items-center gap-2 overflow-hidden text-sm text-muted-foreground">
-              <span className="flex-1 text-nowrap">
-                {`${prettyBytes(accountDownloadSpeed, { bits: settings?.speedUnits === "bits" })}/s`}
-              </span>
-              <Download className="h-4 w-4 flex-shrink-0" />
-            </div>
-          ) : (
-            <h3 className="text-lg font-semibold">
-              {t("Telegram Files Manager")}
-            </h3>
-          )}
+            <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              {`${prettyBytes(accountDownloadSpeed, { bits: settings?.speedUnits === "bits" })}/s`}
+            </span>
+          ) : null}
 
           <MenuDrawer />
         </div>
@@ -166,10 +182,21 @@ function MenuDrawer() {
   const { chat } = useTelegramChat();
   const { connectionStatus, reconnect, telegramConnectionState } =
     useWebsocket();
+  const { logout } = useAdminSession();
+  const [loggingOut, setLoggingOut] = useState(false);
   const [layout, setLayout] = useLocalStorage<"detailed" | "gallery">(
     "telegramFileLayout",
     "detailed",
   );
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <Drawer swipeDirection="left">
@@ -278,6 +305,16 @@ function MenuDrawer() {
                 <ThemeToggleButton />
                 <SettingsDialog />
               </div>
+
+              <Button
+                variant="ghost"
+                className="w-full justify-start gap-2 text-muted-foreground"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+              >
+                <LogOut className="h-4 w-4" />
+                {t("Log out")}
+              </Button>
             </div>
           </div>
         </div>

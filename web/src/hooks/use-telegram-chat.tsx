@@ -44,13 +44,17 @@ export const TelegramChatProvider: React.FC<TelegramChatProviderProps> = ({
     setQuery(search);
   }, 500);
 
+  // Without an account in the URL there is nothing to list, so keep the request unstarted
+  // (the provider now also mounts outside /accounts, e.g. for the chat rail).
+  const chatListKey = accountId
+    ? `/telegram/${accountId}/chats?query=${query}&archived=${archived}&chatId=${chatId ?? ""}`
+    : null;
+
   const {
     data: chats,
     isLoading,
     mutate,
-  } = useSWR<TelegramChat[]>(
-    `/telegram/${accountId}/chats?query=${query}&archived=${archived}&chatId=${chatId ?? ""}`,
-  );
+  } = useSWR<TelegramChat[]>(chatListKey);
 
   const chat = useMemo(
     () =>

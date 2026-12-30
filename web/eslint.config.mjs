@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Plain Node build scripts live outside the TypeScript project (no .mjs in
+    // tsconfig include), so type-aware linting cannot resolve them.
+    "scripts/**",
   ]),
   {
     languageOptions: {

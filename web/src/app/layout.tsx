@@ -8,6 +8,7 @@ import { SettingsProvider } from "@/hooks/use-settings";
 import { WebSocketProvider } from "@/hooks/use-websocket";
 import { env } from "@/env";
 import { TelegramAccountProvider } from "@/hooks/use-telegram-account";
+import { TelegramChatProvider } from "@/hooks/use-telegram-chat";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LocalStorageProvider } from "@/hooks/use-local-storage";
 import { AdminSessionProvider } from "@/hooks/use-admin-session";
@@ -67,7 +68,9 @@ export default async function RootLayout({
                     <WebSocketProvider>
                       <SettingsProvider>
                         <TelegramAccountProvider>
-                          {children}
+                          <TelegramChatProvider>
+                            {children}
+                          </TelegramChatProvider>
                         </TelegramAccountProvider>
                       </SettingsProvider>
                     </WebSocketProvider>

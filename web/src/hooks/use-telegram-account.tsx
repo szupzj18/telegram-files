@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { TelegramAccount } from "@/lib/types";
 import useSWR from "swr";
@@ -33,7 +33,6 @@ export const TelegramAccountProvider: React.FC<
     isValidating,
   } = useSWR<TelegramAccount[]>(`/telegrams`);
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const routerAccountId = searchParams.get("id") ?? undefined;
   const [accountId, setAccountId] = useState<string | undefined>(
@@ -77,8 +76,7 @@ export const TelegramAccountProvider: React.FC<
     if (!account) return;
     setAccountId(newAccountId);
     if (account.status === "active") {
-      const base = pathname.startsWith("/chats") ? "/chats" : "/accounts";
-      router.push(`${base}?id=${newAccountId}`);
+      router.push(`/accounts?id=${newAccountId}`);
     }
   };
 
